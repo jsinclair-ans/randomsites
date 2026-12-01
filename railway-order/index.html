@@ -52,6 +52,11 @@ header.top::before{content:"";position:absolute;inset:-240px 0 0;pointer-events:
 .seg{display:inline-flex;background:var(--chip);border-radius:999px;padding:4px}
 .seg button{border:0;background:none;border-radius:999px;padding:8px 16px;min-height:40px;font-weight:700}
 .intro{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:12px;padding:14px 16px;margin:6px 0 4px}
+.locked{background:var(--chip);border:1px solid var(--line);border-left:5px solid var(--black);border-radius:12px;padding:12px 16px;margin:6px 0 10px;font-weight:600}
+.add:disabled{opacity:.4;cursor:not-allowed}
+.unlock{border:1px solid var(--red);background:var(--panel);color:var(--red);border-radius:8px;padding:4px 10px;min-height:36px;font-weight:700;font-size:14px;margin-left:8px}
+.pill{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;margin-left:8px;background:var(--black);color:#fff}
+.pill.wip{background:var(--chip);color:var(--mute)}
 .intro b{font-family:"Zilla Slab",serif;font-size:22px;display:block;line-height:1.2}
 .intro p{margin:4px 0 0;color:var(--mute);font-size:15px}
 .seg button[aria-pressed=true]{background:var(--black);color:var(--onblack)}
@@ -376,6 +381,8 @@ const toast=(m)=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 function linePrice(l){const it=ITEMS[l.id];if(!it)return 0;let p=it.p;for(const g of it.g){const v=l.sel?.[g.k];const arr=Array.isArray(v)?v:v?[v]:[];for(const name of arr){const c=g.c?.find(x=>x[0]===name);if(c&&c[1])p+=c[1]}}return p*(l.qty||1)}
 function lineOpts(l,withNote=true){const it=ITEMS[l.id];const out=[];if(!it)return '';for(const g of it.g){const v=l.sel?.[g.k];if(g.t===TXT){if(v)out.push((g.k==='dips'?'Dips: ':g.k==='flav'?'Flavours: ':'')+v);continue}const arr=Array.isArray(v)?v:v?[v]:[];if(!arr.length)continue;if(g.k==='off')out.push('No '+arr.join(', no ').toLowerCase());else if(g.t===MANY)out.push(arr.map(a=>'+ '+a).join(', '));else if(!/^No sauce$|^Standard/.test(arr[0]))out.push(arr[0])}if(withNote&&l.note)out.push('Note: '+l.note);return out.join('; ')}
 const variantKey=(l)=>lineOpts(l,true);
+const lockedMsg=(d)=>d.name+'’s order is finished and locked. To change it, unlock it on the “Everyone’s order” tab.';
+function blocked(d){if(d?.done){toast(lockedMsg(d));return true}return false}
 const isSet=(it)=>it&&MENUS[it.menu].set;
 function fayreOf(d){const cs=new Set((d.items||[]).map(l=>ITEMS[l.id]).filter(it=>isSet(it)&&it.course!=='ar').map(it=>it.course));const n=cs.size;if(!n)return null;const base=FAYRE_PRICE[n>=3?3:2];const price=Math.round((d.child?base/2:base)*100+1e-6)/100;return{n,price,label:'Christmas Fayre – '+(n>=3?3:2)+' courses'+(d.child?' (child, half price)':'')}}
 const dinerTotal=(d)=>(d.items||[]).reduce((s,l)=>s+linePrice(l),0)+(fayreOf(d)?.price||0);
@@ -436,13 +443,15 @@ const TAGS=[['V','Vegetarian'],['VE','Vegan'],['GF','Gluten free'],['DF','Dairy 
 $('#filters').insertAdjacentHTML('beforeend',TAGS.map(([t,l])=>`<button class="chipbtn" data-f="${t}" aria-pressed="false" title="${l}">${t} · ${l}</button>`).join(''));
 function renderMenu(){
  const m=MENUS[menu];
+ const lk=diners[cur]?.done;
  $('#m-fayre').setAttribute('aria-pressed',menu==='fayre');$('#m-sun').setAttribute('aria-pressed',menu==='sun');$('#m-main').setAttribute('aria-pressed',menu==='main');
  const mine=new Map();for(const l of diners[cur]?.items||[])mine.set(l.id,(mine.get(l.id)||0)+(l.qty||1));
  const vis=(it)=>[...filt].every(t=>it.tags.includes(t));
  $('#rail').innerHTML=m.courses.filter(c=>m.items.some(i=>i.course===c.id&&vis(i))).map(c=>`<a href="#c-${c.id}" data-jump="c-${c.id}">${esc(c.n)}</a>`).join('');
  $('#courses').innerHTML=m.courses.map(c=>{
   const its=m.items.filter(i=>i.course===c.id&&vis(i));if(!its.length)return'';
-  return `<section class="course" id="c-${c.id}"><h2>${esc(c.n)}</h2>${c.note?`<p class="cnote">${esc(c.note)}</p>`:''}<div class="grid">${its.map(it=>{const n=mine.get(it.id);return `<article class="card${n?' has':''}"><div class="row"><h3>${esc(it.n)}</h3><span class="price">${isSet(it)?'Included':gbp(it.p)}</span></div>${it.tags.length?`<div class="tags">${it.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div>`:''}<p>${esc(it.d)}</p><div class="row" style="align-items:center"><button class="add" data-add="${it.id}">${it.g.length?'Choose &amp; add':'Add'}</button>${n?`<span class="inorder">${n} in order</span>`:''}</div></article>`}).join('')}</div></section>`}).join('')||'<p class="empty">Nothing on this menu matches every filter you picked. Try removing one.</p>';
+  return `<section class="course" id="c-${c.id}"><h2>${esc(c.n)}</h2>${c.note?`<p class="cnote">${esc(c.note)}</p>`:''}<div class="grid">${its.map(it=>{const n=mine.get(it.id);return `<article class="card${n?' has':''}"><div class="row"><h3>${esc(it.n)}</h3><span class="price">${isSet(it)?'Included':gbp(it.p)}</span></div>${it.tags.length?`<div class="tags">${it.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div>`:''}<p>${esc(it.d)}</p><div class="row" style="align-items:center"><button class="add" data-add="${it.id}"${lk?' disabled':''}>${lk?'Locked':it.g.length?'Choose &amp; add':'Add'}</button>${n?`<span class="inorder">${n} in order</span>`:''}</div></article>`}).join('')}</div></section>`}).join('')||'<p class="empty">Nothing on this menu matches every filter you picked. Try removing one.</p>';
+ if(lk)$('#courses').insertAdjacentHTML('afterbegin',`<div class="locked">${esc(lockedMsg(diners[cur]))}</div>`);
  if(m.intro)$('#courses').insertAdjacentHTML('afterbegin',`<div class="intro"><b>${esc(m.intro[0])}</b><p>${esc(m.intro[1])}</p></div>`);
  if(menu==='fayre');else if(menu==='sun')$('#courses').insertAdjacentHTML('beforeend','<p class="cnote">The Sunday menu has no children’s meals listed – ask about smaller portions in a note, or switch to the Main Menu.</p>');
  else $('#courses').insertAdjacentHTML('beforeend','<p class="cnote">The Main Menu has no desserts listed. Sunday desserts are on the Sunday Lunch menu.</p>');
@@ -455,9 +464,10 @@ function renderSlip(){
  if(!cur&&list.length)cur=list[0][0];
  $('#diner').innerHTML=list.length?list.map(([id,d])=>`<option value="${esc(id)}"${id===cur?' selected':''}>${esc(d.name)}${d.child?' (child)':''}${d.items?.length?' ('+d.items.length+')':''}</option>`).join(''):'<option value="">No one yet – add a person</option>';
  const d=diners[cur];
- $('#dinerInfo').innerHTML=d?`${d.done?'<div class="inorder" style="margin-top:8px">✓ Finished – changes still save</div>':''}${d.allergies?`<div class="allergy">Allergies / diet: ${esc(d.allergies)}</div>`:''}<div style="display:flex;gap:14px"><button class="link" data-editp="${esc(cur)}">Edit name or allergies</button><button class="link" data-delp="${esc(cur)}">Remove person</button></div>`:'';
+ $('#dinerInfo').innerHTML=d?`${d.done?'<div class="inorder" style="margin-top:8px">✓ Finished and locked</div>':''}${d.allergies?`<div class="allergy">Allergies / diet: ${esc(d.allergies)}</div>`:''}${d.done?'':`<div style="display:flex;gap:14px"><button class="link" data-editp="${esc(cur)}">Edit name or allergies</button><button class="link" data-delp="${esc(cur)}">Remove person</button></div>`}`:'';
+ $('#done').textContent=d?.done?'View my finished order':'I’m done';
  const items=d?.items||[];
- $('#lines').innerHTML=!d?'<li class="empty" style="display:block">Tap <b>+ Person</b> and add your name to start your order.</li>':items.length?items.map(l=>{const it=ITEMS[l.id];if(!it)return'';const o=lineOpts(l);return `<li><span class="nm">${l.qty>1?l.qty+'× ':''}${esc(it.n)}</span><span class="price">${isSet(it)?'Set menu':gbp(linePrice(l))}</span>${o?`<span class="opt">${esc(o)}</span>`:''}<span class="opt">${esc(MENUS[it.menu].name)} · ${esc(courseOf(it).n)}</span><span class="acts"><button class="link" data-edit="${esc(l.uid)}">Change</button><button class="link" data-rm="${esc(l.uid)}">Remove</button></span></li>`}).join(''):'<li class="empty" style="display:block">Nothing chosen yet. Pick something from the menu.</li>';
+ $('#lines').innerHTML=!d?'<li class="empty" style="display:block">Tap <b>+ Person</b> and add your name to start your order.</li>':items.length?items.map(l=>{const it=ITEMS[l.id];if(!it)return'';const o=lineOpts(l);return `<li><span class="nm">${l.qty>1?l.qty+'× ':''}${esc(it.n)}</span><span class="price">${isSet(it)?'Set menu':gbp(linePrice(l))}</span>${o?`<span class="opt">${esc(o)}</span>`:''}<span class="opt">${esc(MENUS[it.menu].name)} · ${esc(courseOf(it).n)}</span><span class="acts"${d.done?' hidden':''}><button class="link" data-edit="${esc(l.uid)}">Change</button><button class="link" data-rm="${esc(l.uid)}">Remove</button></span></li>`}).join(''):'<li class="empty" style="display:block">Nothing chosen yet. Pick something from the menu.</li>';
  const fy=d&&fayreOf(d);if(fy)$('#lines').insertAdjacentHTML('beforeend',`<li><span class="nm">${esc(fy.label)}</span><span class="price">${gbp(fy.price)}</span>${fy.n<2?'<span class="opt" style="color:var(--red)">Pick at least 2 courses for the Christmas Fayre.</span>':''}</li>`);
  const tot=d?dinerTotal(d):0;
  $('#ptotal').textContent=gbp(tot);
@@ -473,6 +483,7 @@ scrim.addEventListener('click',e=>{if(e.target===scrim)closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&scrim.classList.contains('open'))closeModal()});
 
 function personForm(id){
+ if(id&&blocked(diners[id]))return;
  const d=id?diners[id]:{name:'',allergies:''};
  openModal(`<h3 id="mTitle">${id?'Edit person':'Who is this order for?'}</h3>
  <form id="pform"><fieldset><legend>Name</legend><input class="txt" name="name" required maxlength="40" value="${esc(d.name)}" autocomplete="off" placeholder="e.g. Grandma"></fieldset>
@@ -488,6 +499,7 @@ function personForm(id){
 }
 
 function itemForm(itemId,lineUid){
+ if(blocked(diners[cur]))return;
  const it=ITEMS[itemId];const d=diners[cur];
  const ex=lineUid?d.items.find(l=>l.uid===lineUid):null;
  const sel=ex?JSON.parse(JSON.stringify(ex.sel||{})):{};let qty=ex?.qty||1;
@@ -521,7 +533,7 @@ function itemForm(itemId,lineUid){
 }
 
 // ---------- RENDER: TABLE VIEW ----------
-function rowsByPerson(){const r=[];for(const [id,d] of sorted()){const its=[...(d.items||[])].sort((a,b)=>(COURSE_ORDER[ITEMS[a.id]?.course]??99)-(COURSE_ORDER[ITEMS[b.id]?.course]??99));for(const l of its){const it=ITEMS[l.id];if(!it)continue;r.push({person:d.name,allergies:d.allergies||'',menu:MENUS[it.menu].name,course:courseOf(it).n,dish:it.n,qty:l.qty||1,choices:lineOpts(l,false),note:l.note||'',price:isSet(it)?'':linePrice(l)})}const fy=fayreOf(d);if(fy)r.push({person:d.name,allergies:d.allergies||'',menu:'Christmas Fayre',course:'Set price',dish:fy.label,qty:1,choices:'',note:'',price:fy.price,setrow:1})}return r}
+function rowsByPerson(){const r=[];for(const [id,d] of sorted()){const its=[...(d.items||[])].sort((a,b)=>(COURSE_ORDER[ITEMS[a.id]?.course]??99)-(COURSE_ORDER[ITEMS[b.id]?.course]??99));for(const l of its){const it=ITEMS[l.id];if(!it)continue;r.push({pid:id,done:!!d.done,person:d.name,allergies:d.allergies||'',menu:MENUS[it.menu].name,course:courseOf(it).n,dish:it.n,qty:l.qty||1,choices:lineOpts(l,false),note:l.note||'',price:isSet(it)?'':linePrice(l)})}const fy=fayreOf(d);if(fy)r.push({pid:id,done:!!d.done,person:d.name,allergies:d.allergies||'',menu:'Christmas Fayre',course:'Set price',dish:fy.label,qty:1,choices:'',note:'',price:fy.price,setrow:1})}return r}
 function tally(){const m=new Map();for(const [,d] of sorted())for(const l of d.items||[]){const it=ITEMS[l.id];if(!it)continue;const k=it.id;if(!m.has(k))m.set(k,{it,qty:0,kids:0,v:new Map()});const e=m.get(k);e.qty+=l.qty||1;if(d.child)e.kids+=l.qty||1;const vk=variantKey(l)||'As standard';e.v.set(vk,(e.v.get(vk)||0)+(l.qty||1))}return [...m.values()].sort((a,b)=>(COURSE_ORDER[a.it.course]??99)-(COURSE_ORDER[b.it.course]??99)||a.it.n.localeCompare(b.it.n))}
 function costs(){return sorted().map(([,d])=>({name:d.name+(d.child?' (child)':''),n:(d.items||[]).reduce((s,l)=>s+(l.qty||1),0),tot:dinerTotal(d)}))}
 function warnings(){const w=[];const all=sorted().flatMap(([,d])=>d.items||[]);const ms=new Set(all.map(l=>ITEMS[l.id]?.menu).filter(Boolean));if(ms.size>1)w.push('People have chosen from more than one menu ('+[...ms].map(m=>MENUS[m].name).join(', ')+'). Check which menu the pub is serving on your day.');const one=sorted().filter(([,d])=>fayreOf(d)?.n===1).map(([,d])=>d.name);if(one.length)w.push('Christmas Fayre is 2 or 3 courses – only 1 course chosen so far: '+one.join(', '));if(all.some(l=>['sw','wk'].includes(ITEMS[l.id]?.course)))w.push('Sandwiches and the 2-meals-for-£17.50 dishes are only served Monday to Friday, 12 noon to 5pm.');const still=sorted().filter(([,d])=>(d.items||[]).length&&!d.done).map(([,d])=>d.name);if(still.length)w.push('Still choosing (haven’t pressed “I’m done”): '+still.join(', '));const none=sorted().filter(([,d])=>!(d.items||[]).length).map(([,d])=>d.name);if(none.length)w.push('Not ordered yet: '+none.join(', '));return w}
@@ -530,14 +542,17 @@ function renderTable(){
  $('#kpis').innerHTML=`<div><b>${c.length}</b>people</div><div><b>${rp.filter(r=>!r.setrow).reduce((s,r)=>s+r.qty,0)}</b>dishes</div><div><b class="price">${gbp(grand)}</b>estimated total</div>`;
  $('#warns').innerHTML=warnings().map(x=>`<div class="warn">${esc(x)}</div>`).join('');
  let last='';
- $('#tPerson').innerHTML='<thead><tr><th>Person</th><th>Course</th><th>Dish</th><th class="num">Qty</th><th>Choices</th><th>Special requests</th><th class="num">Price</th></tr></thead><tbody>'+(rp.length?rp.map(r=>{const g=r.person!==last;last=r.person;return (g?`<tr class="grp"><td colspan="7">${esc(r.person)}${r.allergies?` <span style="color:var(--red)">· Allergies / diet: ${esc(r.allergies)}</span>`:''}</td></tr>`:'')+`<tr><td>${esc(r.person)}</td><td>${esc(r.course)}</td><td>${r.setrow?'<i>'+esc(r.dish)+'</i>':esc(r.dish)}</td><td class="num">${r.setrow?'':r.qty}</td><td>${esc(r.choices)}</td><td>${esc(r.note)}</td><td class="num price">${r.price===''?'Included':gbp(r.price)}</td></tr>`}).join(''):'<tr><td colspan="7" class="empty">No orders yet.</td></tr>')+'</tbody>';
+ $('#tPerson').innerHTML='<thead><tr><th>Person</th><th>Course</th><th>Dish</th><th class="num">Qty</th><th>Choices</th><th>Special requests</th><th class="num">Price</th></tr></thead><tbody>'+(rp.length?rp.map(r=>{const g=r.person!==last;last=r.person;return (g?`<tr class="grp"><td colspan="7">${esc(r.person)}${r.done?`<span class="pill">Finished</span><button class="unlock" data-unlock="${esc(r.pid)}">Unlock to change</button>`:'<span class="pill wip">Still choosing</span>'}${r.allergies?` <span style="color:var(--red)">· Allergies / diet: ${esc(r.allergies)}</span>`:''}</td></tr>`:'')+`<tr><td>${esc(r.person)}</td><td>${esc(r.course)}</td><td>${r.setrow?'<i>'+esc(r.dish)+'</i>':esc(r.dish)}</td><td class="num">${r.setrow?'':r.qty}</td><td>${esc(r.choices)}</td><td>${esc(r.note)}</td><td class="num price">${r.price===''?'Included':gbp(r.price)}</td></tr>`}).join(''):'<tr><td colspan="7" class="empty">No orders yet.</td></tr>')+'</tbody>';
  $('#tTally').innerHTML='<thead><tr><th>Course</th><th>Dish</th><th class="num">Total</th><th>Breakdown</th></tr></thead><tbody>'+(t.length?t.map(e=>`<tr><td>${esc(courseOf(e.it).n)}</td><td><b>${esc(e.it.n)}</b></td><td class="num"><b>${e.qty}</b>${e.kids?`<br><small>${e.kids} child</small>`:''}</td><td>${[...e.v].map(([k,n])=>`${n}× ${esc(k)}`).join('<br>')}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No orders yet.</td></tr>')+'</tbody>';
  $('#tCost').innerHTML='<thead><tr><th>Person</th><th class="num">Dishes</th><th class="num">Total</th></tr></thead><tbody>'+c.map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x.n}</td><td class="num price">${gbp(x.tot)}</td></tr>`).join('')+`<tr class="grp"><td>Table total (before offers)</td><td class="num">${c.reduce((s,x)=>s+x.n,0)}</td><td class="num price">${gbp(grand)}</td></tr></tbody>`;
 }
 function fillBooking(){for(const k of ['name','date','time','notes']){const el=$('#b-'+k);if(document.activeElement!==el)el.value=booking[k]||''}}
+$('#tPerson').addEventListener('click',e=>{const b=e.target.closest('[data-unlock]');if(!b)return;const d=diners[b.dataset.unlock];if(!d)return;
+ openModal(`<h3 id="mTitle">Unlock ${esc(d.name)}’s order?</h3><p class="desc">They will be able to change their choices again. They press “I’m done” to lock it once more.</p><div class="mfoot"><button class="ghost" data-close>Cancel</button><button class="primary" id="yesunlock">Unlock</button></div>`);
+ $('#yesunlock').onclick=()=>{d.done=false;save(b.dataset.unlock);closeModal();render();toast(d.name+'’s order is unlocked')}});
 for(const k of ['name','date','time','notes'])$('#b-'+k).addEventListener('input',e=>{booking[k]=e.target.value;saveBooking()});
 
-function render(){renderMenu();renderSlip();if(!$('#tableView').hidden)renderTable()}
+function render(){if(cur&&!diners[cur])cur=null;if(!cur){const l=sorted();if(l.length)cur=l[0][0]}renderMenu();renderSlip();if(!$('#tableView').hidden)renderTable()}
 
 // ---------- EXPORT ----------
 function asText(){const L=['The Railway Inn – Christmas family order',booking.name&&'Booking: '+booking.name,(booking.date||booking.time)&&'When: '+[booking.date,booking.time].filter(Boolean).join(' '),booking.notes&&'Notes: '+booking.notes,''].filter(x=>x!==false&&x!=null&&x!==undefined);
@@ -641,6 +656,7 @@ $('#courses').addEventListener('click',e=>{const b=e.target.closest('[data-add]'
 $('#diner').addEventListener('change',e=>{cur=e.target.value;try{localStorage.setItem('ri-cur',cur)}catch(x){}render()});
 $('#addPerson').onclick=()=>personForm();
 $('#slip').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=diners[cur];
+ if((t.dataset.editp||t.dataset.delp||t.dataset.edit||t.dataset.rm)&&blocked(d))return;
  if(t.dataset.editp)personForm(t.dataset.editp);
  else if(t.dataset.delp)openModal(`<h3 id="mTitle">Remove ${esc(d.name)}?</h3><p class="desc">Their whole order will be deleted for everyone.</p><div class="mfoot"><button class="ghost" data-close>Keep</button><button class="primary" id="yesdel">Remove</button></div>`),$('#yesdel').onclick=()=>{const id=cur;delete diners[id];cur=null;save(id);closeModal();render();toast('Removed')};
  else if(t.dataset.edit){const l=d.items.find(x=>x.uid===t.dataset.edit);if(l)itemForm(l.id,l.uid)}
@@ -648,9 +664,9 @@ $('#slip').addEventListener('click',e=>{const t=e.target.closest('button');if(!t
 });
 $('#done').onclick=()=>{const d=diners[cur];if(!d){personForm();return}
  if(!(d.items||[]).length){toast('Pick something from the menu first');return}
- d.done=true;save(cur);$('#slip').classList.remove('open');render();
+ const first=!d.done;if(first){d.done=true;save(cur)}$('#slip').classList.remove('open');render();
  const fy=fayreOf(d);
- openModal(`<h3 id="mTitle">All done, ${esc(d.name)}!</h3><p class="desc">Your choices are saved for the family order. You can come back and change them any time before the order goes to the pub.</p>
+ openModal(`<h3 id="mTitle">All done, ${esc(d.name)}!</h3><p class="desc">Your choices are saved and locked for the family order. If you need to change anything, unlock your order on the “Everyone’s order” tab.</p>
  ${fy&&fy.n<2?'<div class="allergy">The Christmas Fayre is 2 or 3 courses – you have only picked 1 so far.</div>':''}
  <ul class="lines">${d.items.map(l=>{const it=ITEMS[l.id];if(!it)return'';const o=lineOpts(l);return `<li><span class="nm">${l.qty>1?l.qty+'× ':''}${esc(it.n)}</span><span class="price">${isSet(it)?'Set menu':gbp(linePrice(l))}</span>${o?`<span class="opt">${esc(o)}</span>`:''}</li>`}).join('')}${fy?`<li><span class="nm">${esc(fy.label)}</span><span class="price">${gbp(fy.price)}</span></li>`:''}</ul>
  <div class="total"><span>Total</span><span class="price">${gbp(dinerTotal(d))}</span></div>
