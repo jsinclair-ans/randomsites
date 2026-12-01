@@ -57,6 +57,10 @@ header.top::before{content:"";position:absolute;inset:-240px 0 0;pointer-events:
 .unlock{border:1px solid var(--red);background:var(--panel);color:var(--red);border-radius:8px;padding:4px 10px;min-height:36px;font-weight:700;font-size:14px;margin-left:8px}
 .pill{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;margin-left:8px;background:var(--black);color:#fff}
 .pill.wip{background:var(--chip);color:var(--mute)}
+.who-list{display:grid;gap:8px;margin-top:14px}
+.who-btn{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:12px 14px;min-height:56px;font-size:17px}
+.who-btn:hover{border-color:var(--black)}
+.who-btn small{color:var(--mute);font-weight:400}
 .intro b{font-family:"Zilla Slab",serif;font-size:22px;display:block;line-height:1.2}
 .intro p{margin:4px 0 0;color:var(--mute);font-size:15px}
 .seg button[aria-pressed=true]{background:var(--black);color:var(--onblack)}
@@ -417,11 +421,11 @@ async function load(){
  if(o.error)throw o.error;
  const next={};for(const r of o.data)next[r.id]=r.data;for(const id in pending)if(diners[id])next[id]=diners[id];
  diners=next;if(b.data?.data){booking={...booking,...b.data.data};fillBooking()}
- live=true;setStatus();render();
+ live=true;setStatus();render();askWhoOnce();
 }
 async function connect(){
  const st=$('#status');
- const offline=()=>{st.innerHTML='<b>Offline:</b> choices stay on this device – use “Copy order as text” to send them';try{diners=JSON.parse(localStorage.getItem('ri-local-'+EVENT)||'{}')}catch(e){}render()};
+ const offline=()=>{st.innerHTML='<b>Offline:</b> choices stay on this device – use “Copy order as text” to send them';try{diners=JSON.parse(localStorage.getItem('ri-local-'+EVENT)||'{}')}catch(e){}render();askWhoOnce()};
  if(!window.supabase){offline();return}
  sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false}});
  const to=setTimeout(()=>{if(!live)st.innerHTML='<b>Still loading…</b> the shared list is slow to answer'},10000);
@@ -477,12 +481,22 @@ function renderSlip(){
 
 // ---------- MODALS ----------
 const scrim=$('#scrim'),modal=$('#modal');
-function openModal(html){modal.innerHTML=html;scrim.classList.add('open');setTimeout(()=>modal.querySelector('input,textarea,button')?.focus(),30)}
+function openModal(html,req){modal.dataset.req=req?'1':'';modal.innerHTML=html;scrim.classList.add('open');setTimeout(()=>modal.querySelector('input,textarea,button')?.focus(),30)}
 function closeModal(){scrim.classList.remove('open');modal.innerHTML=''}
-scrim.addEventListener('click',e=>{if(e.target===scrim)closeModal()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&scrim.classList.contains('open'))closeModal()});
+scrim.addEventListener('click',e=>{if(e.target===scrim&&!modal.dataset.req)closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&scrim.classList.contains('open')&&!modal.dataset.req)closeModal()});
 
-function personForm(id){
+let asked=false;
+function askWhoOnce(){if(asked)return;asked=true;if(location.hash==='#table'||scrim.classList.contains('open'))return;whoPicker()}
+function whoPicker(){
+ const list=sorted();let last=null;try{last=localStorage.getItem('ri-cur')}catch(e){}
+ openModal(`<h3 id="mTitle">Who’s ordering?</h3><p class="desc">${list.length?'Pick your name to carry on, or add someone new.':'Nobody has ordered yet. Add your name to start.'}</p>
+ <div class="who-list">${list.map(([id,d])=>{const n=(d.items||[]).length;return `<button type="button" class="who-btn" data-pick="${esc(id)}"><span><b>${esc(d.name)}</b>${d.child?' <small>(child)</small>':''}${id===last?' <small>· you last time</small>':''}</span><span class="pill${d.done?'':' wip'}">${d.done?'Finished':n?'Still choosing':'Not started'}</span></button>`}).join('')}</div>
+ <div class="mfoot"><button type="button" class="primary" id="pnew">+ Add someone new</button></div>`,true);
+ modal.querySelector('.who-list').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b||!diners[b.dataset.pick])return;cur=b.dataset.pick;try{localStorage.setItem('ri-cur',cur)}catch(x){}closeModal();render();toast('Hi '+diners[cur].name+(diners[cur].done?' – your order is finished':''))});
+ $('#pnew').onclick=()=>personForm(null,true);
+}
+function personForm(id,fromPicker){
  if(id&&blocked(diners[id]))return;
  const d=id?diners[id]:{name:'',allergies:''};
  openModal(`<h3 id="mTitle">${id?'Edit person':'Who is this order for?'}</h3>
@@ -490,8 +504,8 @@ function personForm(id){
  <fieldset><legend>Allergies or dietary needs</legend><input class="txt" name="allergies" maxlength="160" value="${esc(d.allergies)}" placeholder="e.g. nut allergy, vegetarian – leave blank if none"></fieldset>
  <fieldset><div class="opts"><label><input type="checkbox" name="child"${d.child?' checked':''}>This is a child <small>(half price on the Christmas Fayre)</small></label></div></fieldset>
  ${id?'':'<p class="desc">Ordering a starter or platter for everyone? Add a person called “For the table”.</p><button type="button" class="ghost" id="ftt">Add “For the table”</button>'}
- <p class="err" id="perr"></p><div class="mfoot"><button type="button" class="ghost" data-close>Cancel</button><button class="primary">${id?'Save':'Add & start choosing'}</button></div></form>`);
- const f=$('#pform');
+ <p class="err" id="perr"></p><div class="mfoot"><button type="button" class="ghost" ${fromPicker?'id="pback"':'data-close'}>${fromPicker?'Back':'Cancel'}</button><button class="primary">${id?'Save':'Add & start choosing'}</button></div></form>`);
+ const f=$('#pform');$('#pback')?.addEventListener('click',whoPicker);
  $('#ftt')?.addEventListener('click',()=>{f.name.value='For the table';f.allergies.value='';f.child.checked=false});
  f.addEventListener('submit',e=>{e.preventDefault();const name=f.name.value.trim();if(!name){$('#perr').textContent='Please type a name.';return}
   const nid=id||('d'+uid());diners[nid]={...(diners[nid]||{items:[],at:Date.now()}),name,allergies:f.allergies.value.trim(),child:f.child.checked};
