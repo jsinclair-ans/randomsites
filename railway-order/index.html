@@ -51,6 +51,9 @@ header.top::before{content:"";position:absolute;inset:-240px 0 0;pointer-events:
 .bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .seg{display:inline-flex;background:var(--chip);border-radius:999px;padding:4px}
 .seg button{border:0;background:none;border-radius:999px;padding:8px 16px;min-height:40px;font-weight:700}
+.intro{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:12px;padding:14px 16px;margin:6px 0 4px}
+.intro b{font-family:"Zilla Slab",serif;font-size:22px;display:block;line-height:1.2}
+.intro p{margin:4px 0 0;color:var(--mute);font-size:15px}
 .seg button[aria-pressed=true]{background:var(--black);color:var(--onblack)}
 .filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--mute)}
 .chipbtn{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;min-height:36px;font-size:14px;font-weight:600}
@@ -173,6 +176,7 @@ tr.grp td{background:var(--chip);font-weight:700}
 <div id="menuView">
  <div class="bar">
   <div class="seg" role="group" aria-label="Menu">
+   <button id="m-fayre" aria-pressed="false">Christmas Fayre</button>
    <button id="m-sun" aria-pressed="true">Sunday Lunch</button>
    <button id="m-main" aria-pressed="false">Main Menu</button>
   </div>
@@ -250,7 +254,28 @@ const BX=(veg)=>({k:'extra',l:'Add extra items (£1.50 each)',t:MANY,c:(veg?['Ve
 const ROASTD='Served with roast potatoes, carrots, broccoli, green beans, Yorkshire pudding, stuffing and gravy';
 const GRILLD='Served with homemade chips, onion rings, mushroom, tomato, garden peas and a fresh salad';
 
+const FROAST=(pigs)=>[leaveOff(['Roast potatoes','Seasonal vegetables','Brussels sprouts','Herbed mash'].concat(pigs?['Pigs in blankets']:[],['Stuffing','Yorkshire pudding','Gravy']))];
+const FROASTD='With roast potatoes, seasonal vegetables, Brussels sprouts, herbed mash, pigs in blankets, stuffing, homemade Yorkshire pudding and gravy';
+const FPUD={k:'with',l:'Served with',t:ONE,req:1,c:[['Cream'],['Custard'],['Vanilla ice cream']]};
+const FAYRE_PRICE={3:32.95,2:26.95};
 const MENUS={
+ fayre:{name:'Christmas Fayre',set:1,intro:['£32.95 for 3 courses · £26.95 for 2 courses · children half price','Choose one dish per course and pick 2 or 3 courses. A glass of Prosecco on arrival is included. Served 9 November 2026 to 1 January 2027; the pub needs a pre-order form and deposit.'],courses:[
+  {id:'ar',n:'On arrival'},
+  {id:'fs',n:'Fayre starters'},
+  {id:'fm',n:'Fayre mains',note:'All served with roast potatoes, seasonal vegetables, Brussels sprouts, herbed mash, pigs in blankets, stuffing, homemade Yorkshire pudding and gravy.'},
+  {id:'fd',n:'Fayre desserts'}],
+  items:[
+  ['f-pros','ar','Glass of Prosecco',0,[],'Included with the Christmas Fayre. Leave it off if you would rather not have one.'],
+  ['f-pate','fs','Paté',0,[],'Served with crispy salad and ciabatta'],
+  ['f-soup','fs','Homemade Winter Vegetable Soup',0,[],'With croutons and ciabatta'],
+  ['f-gb','fs','Loaded Garlic Bread',0,[],'With cheese and bacon',[leaveOff(['Cheese','Bacon'])]],
+  ['f-turk','fm','Roast Turkey',0,[],FROASTD,FROAST(1)],
+  ['f-beef','fm','Roast Beef',0,[],FROASTD,FROAST(1)],
+  ['f-nut','fm','Nutless Roast',0,[],FROASTD.replace(', pigs in blankets','')+' (no pigs in blankets)',FROAST(0)],
+  ['f-syrup','fd','Syrup Sponge Pudding',0,[],'With cream, custard or vanilla ice cream',[FPUD]],
+  ['f-crumb','fd','Apple Crumble',0,[],'With cream, custard or vanilla ice cream',[FPUD]],
+  ['f-xpud','fd','Christmas Pudding',0,[],'With cream, custard, brandy sauce or vanilla ice cream',[{k:'with',l:'Served with',t:ONE,req:1,c:[['Cream'],['Custard'],['Brandy sauce'],['Vanilla ice cream']]}]]
+ ]},
  sun:{name:'Sunday Lunch',courses:[
   {id:'st',n:'Starters'},
   {id:'mn',n:'Lunch mains',note:'All roasts come with roast potatoes, carrots, broccoli, green beans, Yorkshire pudding, stuffing and gravy.'},
@@ -340,7 +365,7 @@ const MENUS={
 const ITEMS={};
 for(const [mk,m] of Object.entries(MENUS)){m.items=m.items.map(a=>{const it={id:a[0],course:a[1],n:a[2],p:a[3],tags:a[4],d:a[5],g:a[6]||[],menu:mk};ITEMS[it.id]=it;return it})}
 const courseOf=(it)=>MENUS[it.menu].courses.find(c=>c.id===it.course);
-const COURSE_ORDER={st:1,sh:2,cm:3,mn:3,bg:4,gr:5,cu:6,bf:7,sw:8,wk:9,kd:10,sd:11,ds:12};
+const COURSE_ORDER={ar:0,fs:1,fm:3,fd:12,st:1,sh:2,cm:3,mn:3,bg:4,gr:5,cu:6,bf:7,sw:8,wk:9,kd:10,sd:11,ds:12};
 
 // ---------- HELPERS ----------
 const $=(s)=>document.querySelector(s);
@@ -351,12 +376,15 @@ const toast=(m)=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 function linePrice(l){const it=ITEMS[l.id];if(!it)return 0;let p=it.p;for(const g of it.g){const v=l.sel?.[g.k];const arr=Array.isArray(v)?v:v?[v]:[];for(const name of arr){const c=g.c?.find(x=>x[0]===name);if(c&&c[1])p+=c[1]}}return p*(l.qty||1)}
 function lineOpts(l,withNote=true){const it=ITEMS[l.id];const out=[];if(!it)return '';for(const g of it.g){const v=l.sel?.[g.k];if(g.t===TXT){if(v)out.push((g.k==='dips'?'Dips: ':g.k==='flav'?'Flavours: ':'')+v);continue}const arr=Array.isArray(v)?v:v?[v]:[];if(!arr.length)continue;if(g.k==='off')out.push('No '+arr.join(', no ').toLowerCase());else if(g.t===MANY)out.push(arr.map(a=>'+ '+a).join(', '));else if(!/^No sauce$|^Standard/.test(arr[0]))out.push(arr[0])}if(withNote&&l.note)out.push('Note: '+l.note);return out.join('; ')}
 const variantKey=(l)=>lineOpts(l,true);
+const isSet=(it)=>it&&MENUS[it.menu].set;
+function fayreOf(d){const cs=new Set((d.items||[]).map(l=>ITEMS[l.id]).filter(it=>isSet(it)&&it.course!=='ar').map(it=>it.course));const n=cs.size;if(!n)return null;const base=FAYRE_PRICE[n>=3?3:2];const price=Math.round((d.child?base/2:base)*100+1e-6)/100;return{n,price,label:'Christmas Fayre – '+(n>=3?3:2)+' courses'+(d.child?' (child, half price)':'')}}
+const dinerTotal=(d)=>(d.items||[]).reduce((s,l)=>s+linePrice(l),0)+(fayreOf(d)?.price||0);
 
 // ---------- STATE ----------
 let diners={};          // id -> {name, allergies, items:[], at}
 let booking={name:'',date:'',time:'',notes:''};
 let cur=null,menu='sun',filt=new Set(),db=null,col=null,live=false;
-try{menu=localStorage.getItem('ri-menu')||'sun';cur=localStorage.getItem('ri-cur')}catch(e){}
+try{menu=localStorage.getItem('ri-menu2')||'fayre';cur=localStorage.getItem('ri-cur')}catch(e){}
 const pending={},timers={};
 function sorted(){return Object.entries(diners).sort((a,b)=>(a[1].at||0)-(b[1].at||0))}
 
@@ -408,14 +436,15 @@ const TAGS=[['V','Vegetarian'],['VE','Vegan'],['GF','Gluten free'],['DF','Dairy 
 $('#filters').insertAdjacentHTML('beforeend',TAGS.map(([t,l])=>`<button class="chipbtn" data-f="${t}" aria-pressed="false" title="${l}">${t} · ${l}</button>`).join(''));
 function renderMenu(){
  const m=MENUS[menu];
- $('#m-sun').setAttribute('aria-pressed',menu==='sun');$('#m-main').setAttribute('aria-pressed',menu==='main');
+ $('#m-fayre').setAttribute('aria-pressed',menu==='fayre');$('#m-sun').setAttribute('aria-pressed',menu==='sun');$('#m-main').setAttribute('aria-pressed',menu==='main');
  const mine=new Map();for(const l of diners[cur]?.items||[])mine.set(l.id,(mine.get(l.id)||0)+(l.qty||1));
  const vis=(it)=>[...filt].every(t=>it.tags.includes(t));
  $('#rail').innerHTML=m.courses.filter(c=>m.items.some(i=>i.course===c.id&&vis(i))).map(c=>`<a href="#c-${c.id}" data-jump="c-${c.id}">${esc(c.n)}</a>`).join('');
  $('#courses').innerHTML=m.courses.map(c=>{
   const its=m.items.filter(i=>i.course===c.id&&vis(i));if(!its.length)return'';
-  return `<section class="course" id="c-${c.id}"><h2>${esc(c.n)}</h2>${c.note?`<p class="cnote">${esc(c.note)}</p>`:''}<div class="grid">${its.map(it=>{const n=mine.get(it.id);return `<article class="card${n?' has':''}"><div class="row"><h3>${esc(it.n)}</h3><span class="price">${gbp(it.p)}</span></div>${it.tags.length?`<div class="tags">${it.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div>`:''}<p>${esc(it.d)}</p><div class="row" style="align-items:center"><button class="add" data-add="${it.id}">${it.g.length?'Choose &amp; add':'Add'}</button>${n?`<span class="inorder">${n} in order</span>`:''}</div></article>`}).join('')}</div></section>`}).join('')||'<p class="empty">Nothing on this menu matches every filter you picked. Try removing one.</p>';
- if(menu==='sun')$('#courses').insertAdjacentHTML('beforeend','<p class="cnote">The Sunday menu has no children’s meals listed – ask about smaller portions in a note, or switch to the Main Menu.</p>');
+  return `<section class="course" id="c-${c.id}"><h2>${esc(c.n)}</h2>${c.note?`<p class="cnote">${esc(c.note)}</p>`:''}<div class="grid">${its.map(it=>{const n=mine.get(it.id);return `<article class="card${n?' has':''}"><div class="row"><h3>${esc(it.n)}</h3><span class="price">${isSet(it)?'Included':gbp(it.p)}</span></div>${it.tags.length?`<div class="tags">${it.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div>`:''}<p>${esc(it.d)}</p><div class="row" style="align-items:center"><button class="add" data-add="${it.id}">${it.g.length?'Choose &amp; add':'Add'}</button>${n?`<span class="inorder">${n} in order</span>`:''}</div></article>`}).join('')}</div></section>`}).join('')||'<p class="empty">Nothing on this menu matches every filter you picked. Try removing one.</p>';
+ if(m.intro)$('#courses').insertAdjacentHTML('afterbegin',`<div class="intro"><b>${esc(m.intro[0])}</b><p>${esc(m.intro[1])}</p></div>`);
+ if(menu==='fayre');else if(menu==='sun')$('#courses').insertAdjacentHTML('beforeend','<p class="cnote">The Sunday menu has no children’s meals listed – ask about smaller portions in a note, or switch to the Main Menu.</p>');
  else $('#courses').insertAdjacentHTML('beforeend','<p class="cnote">The Main Menu has no desserts listed. Sunday desserts are on the Sunday Lunch menu.</p>');
 }
 
@@ -424,12 +453,13 @@ function renderSlip(){
  const list=sorted();
  if(cur&&!diners[cur])cur=null;
  if(!cur&&list.length)cur=list[0][0];
- $('#diner').innerHTML=list.length?list.map(([id,d])=>`<option value="${esc(id)}"${id===cur?' selected':''}>${esc(d.name)}${d.items?.length?' ('+d.items.length+')':''}</option>`).join(''):'<option value="">No one yet – add a person</option>';
+ $('#diner').innerHTML=list.length?list.map(([id,d])=>`<option value="${esc(id)}"${id===cur?' selected':''}>${esc(d.name)}${d.child?' (child)':''}${d.items?.length?' ('+d.items.length+')':''}</option>`).join(''):'<option value="">No one yet – add a person</option>';
  const d=diners[cur];
  $('#dinerInfo').innerHTML=d?`${d.allergies?`<div class="allergy">Allergies / diet: ${esc(d.allergies)}</div>`:''}<div style="display:flex;gap:14px"><button class="link" data-editp="${esc(cur)}">Edit name or allergies</button><button class="link" data-delp="${esc(cur)}">Remove person</button></div>`:'';
  const items=d?.items||[];
- $('#lines').innerHTML=!d?'<li class="empty" style="display:block">Tap <b>+ Person</b> and add your name to start your order.</li>':items.length?items.map(l=>{const it=ITEMS[l.id];if(!it)return'';const o=lineOpts(l);return `<li><span class="nm">${l.qty>1?l.qty+'× ':''}${esc(it.n)}</span><span class="price">${gbp(linePrice(l))}</span>${o?`<span class="opt">${esc(o)}</span>`:''}<span class="opt">${esc(MENUS[it.menu].name)} · ${esc(courseOf(it).n)}</span><span class="acts"><button class="link" data-edit="${esc(l.uid)}">Change</button><button class="link" data-rm="${esc(l.uid)}">Remove</button></span></li>`}).join(''):'<li class="empty" style="display:block">Nothing chosen yet. Pick something from the menu.</li>';
- const tot=items.reduce((s,l)=>s+linePrice(l),0);
+ $('#lines').innerHTML=!d?'<li class="empty" style="display:block">Tap <b>+ Person</b> and add your name to start your order.</li>':items.length?items.map(l=>{const it=ITEMS[l.id];if(!it)return'';const o=lineOpts(l);return `<li><span class="nm">${l.qty>1?l.qty+'× ':''}${esc(it.n)}</span><span class="price">${isSet(it)?'Set menu':gbp(linePrice(l))}</span>${o?`<span class="opt">${esc(o)}</span>`:''}<span class="opt">${esc(MENUS[it.menu].name)} · ${esc(courseOf(it).n)}</span><span class="acts"><button class="link" data-edit="${esc(l.uid)}">Change</button><button class="link" data-rm="${esc(l.uid)}">Remove</button></span></li>`}).join(''):'<li class="empty" style="display:block">Nothing chosen yet. Pick something from the menu.</li>';
+ const fy=d&&fayreOf(d);if(fy)$('#lines').insertAdjacentHTML('beforeend',`<li><span class="nm">${esc(fy.label)}</span><span class="price">${gbp(fy.price)}</span>${fy.n<2?'<span class="opt" style="color:var(--red)">Pick at least 2 courses for the Christmas Fayre.</span>':''}</li>`);
+ const tot=d?dinerTotal(d):0;
  $('#ptotal').textContent=gbp(tot);
  $('#miniWho').textContent=d?`${d.name} · ${items.length} item${items.length===1?'':'s'} – view order`:'Tap to add yourself';
  $('#miniTot').textContent=d?gbp(tot):'';
@@ -447,12 +477,13 @@ function personForm(id){
  openModal(`<h3 id="mTitle">${id?'Edit person':'Who is this order for?'}</h3>
  <form id="pform"><fieldset><legend>Name</legend><input class="txt" name="name" required maxlength="40" value="${esc(d.name)}" autocomplete="off" placeholder="e.g. Grandma"></fieldset>
  <fieldset><legend>Allergies or dietary needs</legend><input class="txt" name="allergies" maxlength="160" value="${esc(d.allergies)}" placeholder="e.g. nut allergy, vegetarian – leave blank if none"></fieldset>
+ <fieldset><div class="opts"><label><input type="checkbox" name="child"${d.child?' checked':''}>This is a child <small>(half price on the Christmas Fayre)</small></label></div></fieldset>
  ${id?'':'<p class="desc">Ordering a starter or platter for everyone? Add a person called “For the table”.</p><button type="button" class="ghost" id="ftt">Add “For the table”</button>'}
  <p class="err" id="perr"></p><div class="mfoot"><button type="button" class="ghost" data-close>Cancel</button><button class="primary">${id?'Save':'Add & start choosing'}</button></div></form>`);
  const f=$('#pform');
- $('#ftt')?.addEventListener('click',()=>{f.name.value='For the table';f.allergies.value=''});
+ $('#ftt')?.addEventListener('click',()=>{f.name.value='For the table';f.allergies.value='';f.child.checked=false});
  f.addEventListener('submit',e=>{e.preventDefault();const name=f.name.value.trim();if(!name){$('#perr').textContent='Please type a name.';return}
-  const nid=id||('d'+uid());diners[nid]={...(diners[nid]||{items:[],at:Date.now()}),name,allergies:f.allergies.value.trim()};
+  const nid=id||('d'+uid());diners[nid]={...(diners[nid]||{items:[],at:Date.now()}),name,allergies:f.allergies.value.trim(),child:f.child.checked};
   cur=nid;try{localStorage.setItem('ri-cur',cur)}catch(e){}save(nid);closeModal();render();toast(id?'Saved':'Hi '+name+' – pick your food')});
 }
 
@@ -468,7 +499,7 @@ function itemForm(itemId,lineUid){
  ${d.allergies?`<div class="allergy">${esc(d.name)}: ${esc(d.allergies)}</div>`:''}
  <form id="iform">${grp}
  <fieldset><legend>Anything else? (e.g. sauce on the side, no salad)</legend><textarea class="txt" name="note" maxlength="200">${esc(ex?.note||'')}</textarea></fieldset>
- <fieldset><legend>How many?</legend><div class="qty"><button type="button" id="qm" aria-label="One fewer">−</button><span id="qv">${qty}</span><button type="button" id="qp" aria-label="One more">+</button></div></fieldset>
+ <fieldset${isSet(it)?' hidden':''}><legend>How many?</legend><div class="qty"><button type="button" id="qm" aria-label="One fewer">−</button><span id="qv">${qty}</span><button type="button" id="qp" aria-label="One more">+</button></div></fieldset>
  <p class="err" id="ierr"></p>
  <div class="mfoot"><button type="button" class="ghost" data-close>Cancel</button><button class="primary" id="isub">${ex?'Update':'Add to '+esc(d.name)+'’s order'} · <span class="price" id="ip"></span></button></div></form>`);
  const f=$('#iform');
@@ -481,23 +512,26 @@ function itemForm(itemId,lineUid){
   const miss=it.g.filter(g=>g.req&&!s[g.k]).map(g=>g.l);
   if(miss.length){$('#ierr').textContent='Please choose: '+miss.join(', ');return}
   const line={uid:ex?.uid||uid(),id:itemId,sel:s,note:f.note.value.trim(),qty};
+  let swapped=null;
+  if(isSet(it)){line.qty=1;const old=d.items.find(x=>x!==ex&&ITEMS[x.id]?.menu===it.menu&&ITEMS[x.id].course===it.course);if(old){swapped=ITEMS[old.id].n;d.items=d.items.filter(x=>x!==old)}}
   if(ex)d.items[d.items.indexOf(ex)]=line;else d.items.push(line);
+  if(swapped){save(cur);closeModal();render();toast('Swapped '+swapped+' for '+it.n);return}
   save(cur);closeModal();render();toast(ex?'Updated':'Added '+it.n);
  });
 }
 
 // ---------- RENDER: TABLE VIEW ----------
-function rowsByPerson(){const r=[];for(const [id,d] of sorted()){const its=[...(d.items||[])].sort((a,b)=>(COURSE_ORDER[ITEMS[a.id]?.course]||99)-(COURSE_ORDER[ITEMS[b.id]?.course]||99));for(const l of its){const it=ITEMS[l.id];if(!it)continue;r.push({person:d.name,allergies:d.allergies||'',menu:MENUS[it.menu].name,course:courseOf(it).n,dish:it.n,qty:l.qty||1,choices:lineOpts(l,false),note:l.note||'',price:linePrice(l)})}}return r}
-function tally(){const m=new Map();for(const [,d] of sorted())for(const l of d.items||[]){const it=ITEMS[l.id];if(!it)continue;const k=it.id;if(!m.has(k))m.set(k,{it,qty:0,v:new Map()});const e=m.get(k);e.qty+=l.qty||1;const vk=variantKey(l)||'As standard';e.v.set(vk,(e.v.get(vk)||0)+(l.qty||1))}return [...m.values()].sort((a,b)=>(COURSE_ORDER[a.it.course]||99)-(COURSE_ORDER[b.it.course]||99)||a.it.n.localeCompare(b.it.n))}
-function costs(){return sorted().map(([,d])=>({name:d.name,n:(d.items||[]).reduce((s,l)=>s+(l.qty||1),0),tot:(d.items||[]).reduce((s,l)=>s+linePrice(l),0)}))}
-function warnings(){const w=[];const all=sorted().flatMap(([,d])=>d.items||[]);const ms=new Set(all.map(l=>ITEMS[l.id]?.menu).filter(Boolean));if(ms.size>1)w.push('Some people chose from the Sunday Lunch menu and some from the Main Menu. Check which menu the pub is serving on your day.');if(all.some(l=>['sw','wk'].includes(ITEMS[l.id]?.course)))w.push('Sandwiches and the 2-meals-for-£17.50 dishes are only served Monday to Friday, 12 noon to 5pm.');const none=sorted().filter(([,d])=>!(d.items||[]).length).map(([,d])=>d.name);if(none.length)w.push('Not ordered yet: '+none.join(', '));return w}
+function rowsByPerson(){const r=[];for(const [id,d] of sorted()){const its=[...(d.items||[])].sort((a,b)=>(COURSE_ORDER[ITEMS[a.id]?.course]??99)-(COURSE_ORDER[ITEMS[b.id]?.course]??99));for(const l of its){const it=ITEMS[l.id];if(!it)continue;r.push({person:d.name,allergies:d.allergies||'',menu:MENUS[it.menu].name,course:courseOf(it).n,dish:it.n,qty:l.qty||1,choices:lineOpts(l,false),note:l.note||'',price:isSet(it)?'':linePrice(l)})}const fy=fayreOf(d);if(fy)r.push({person:d.name,allergies:d.allergies||'',menu:'Christmas Fayre',course:'Set price',dish:fy.label,qty:1,choices:'',note:'',price:fy.price,setrow:1})}return r}
+function tally(){const m=new Map();for(const [,d] of sorted())for(const l of d.items||[]){const it=ITEMS[l.id];if(!it)continue;const k=it.id;if(!m.has(k))m.set(k,{it,qty:0,kids:0,v:new Map()});const e=m.get(k);e.qty+=l.qty||1;if(d.child)e.kids+=l.qty||1;const vk=variantKey(l)||'As standard';e.v.set(vk,(e.v.get(vk)||0)+(l.qty||1))}return [...m.values()].sort((a,b)=>(COURSE_ORDER[a.it.course]??99)-(COURSE_ORDER[b.it.course]??99)||a.it.n.localeCompare(b.it.n))}
+function costs(){return sorted().map(([,d])=>({name:d.name+(d.child?' (child)':''),n:(d.items||[]).reduce((s,l)=>s+(l.qty||1),0),tot:dinerTotal(d)}))}
+function warnings(){const w=[];const all=sorted().flatMap(([,d])=>d.items||[]);const ms=new Set(all.map(l=>ITEMS[l.id]?.menu).filter(Boolean));if(ms.size>1)w.push('People have chosen from more than one menu ('+[...ms].map(m=>MENUS[m].name).join(', ')+'). Check which menu the pub is serving on your day.');const one=sorted().filter(([,d])=>fayreOf(d)?.n===1).map(([,d])=>d.name);if(one.length)w.push('Christmas Fayre is 2 or 3 courses – only 1 course chosen so far: '+one.join(', '));if(all.some(l=>['sw','wk'].includes(ITEMS[l.id]?.course)))w.push('Sandwiches and the 2-meals-for-£17.50 dishes are only served Monday to Friday, 12 noon to 5pm.');const none=sorted().filter(([,d])=>!(d.items||[]).length).map(([,d])=>d.name);if(none.length)w.push('Not ordered yet: '+none.join(', '));return w}
 function renderTable(){
  const rp=rowsByPerson(),t=tally(),c=costs(),grand=c.reduce((s,x)=>s+x.tot,0);
- $('#kpis').innerHTML=`<div><b>${c.length}</b>people</div><div><b>${rp.reduce((s,r)=>s+r.qty,0)}</b>dishes</div><div><b class="price">${gbp(grand)}</b>estimated total</div>`;
+ $('#kpis').innerHTML=`<div><b>${c.length}</b>people</div><div><b>${rp.filter(r=>!r.setrow).reduce((s,r)=>s+r.qty,0)}</b>dishes</div><div><b class="price">${gbp(grand)}</b>estimated total</div>`;
  $('#warns').innerHTML=warnings().map(x=>`<div class="warn">${esc(x)}</div>`).join('');
  let last='';
- $('#tPerson').innerHTML='<thead><tr><th>Person</th><th>Course</th><th>Dish</th><th class="num">Qty</th><th>Choices</th><th>Special requests</th><th class="num">Price</th></tr></thead><tbody>'+(rp.length?rp.map(r=>{const g=r.person!==last;last=r.person;return (g?`<tr class="grp"><td colspan="7">${esc(r.person)}${r.allergies?` <span style="color:var(--red)">· Allergies / diet: ${esc(r.allergies)}</span>`:''}</td></tr>`:'')+`<tr><td>${esc(r.person)}</td><td>${esc(r.course)}</td><td>${esc(r.dish)}</td><td class="num">${r.qty}</td><td>${esc(r.choices)}</td><td>${esc(r.note)}</td><td class="num price">${gbp(r.price)}</td></tr>`}).join(''):'<tr><td colspan="7" class="empty">No orders yet.</td></tr>')+'</tbody>';
- $('#tTally').innerHTML='<thead><tr><th>Course</th><th>Dish</th><th class="num">Total</th><th>Breakdown</th></tr></thead><tbody>'+(t.length?t.map(e=>`<tr><td>${esc(courseOf(e.it).n)}</td><td><b>${esc(e.it.n)}</b></td><td class="num"><b>${e.qty}</b></td><td>${[...e.v].map(([k,n])=>`${n}× ${esc(k)}`).join('<br>')}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No orders yet.</td></tr>')+'</tbody>';
+ $('#tPerson').innerHTML='<thead><tr><th>Person</th><th>Course</th><th>Dish</th><th class="num">Qty</th><th>Choices</th><th>Special requests</th><th class="num">Price</th></tr></thead><tbody>'+(rp.length?rp.map(r=>{const g=r.person!==last;last=r.person;return (g?`<tr class="grp"><td colspan="7">${esc(r.person)}${r.allergies?` <span style="color:var(--red)">· Allergies / diet: ${esc(r.allergies)}</span>`:''}</td></tr>`:'')+`<tr><td>${esc(r.person)}</td><td>${esc(r.course)}</td><td>${r.setrow?'<i>'+esc(r.dish)+'</i>':esc(r.dish)}</td><td class="num">${r.setrow?'':r.qty}</td><td>${esc(r.choices)}</td><td>${esc(r.note)}</td><td class="num price">${r.price===''?'Included':gbp(r.price)}</td></tr>`}).join(''):'<tr><td colspan="7" class="empty">No orders yet.</td></tr>')+'</tbody>';
+ $('#tTally').innerHTML='<thead><tr><th>Course</th><th>Dish</th><th class="num">Total</th><th>Breakdown</th></tr></thead><tbody>'+(t.length?t.map(e=>`<tr><td>${esc(courseOf(e.it).n)}</td><td><b>${esc(e.it.n)}</b></td><td class="num"><b>${e.qty}</b>${e.kids?`<br><small>${e.kids} child</small>`:''}</td><td>${[...e.v].map(([k,n])=>`${n}× ${esc(k)}`).join('<br>')}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No orders yet.</td></tr>')+'</tbody>';
  $('#tCost').innerHTML='<thead><tr><th>Person</th><th class="num">Dishes</th><th class="num">Total</th></tr></thead><tbody>'+c.map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x.n}</td><td class="num price">${gbp(x.tot)}</td></tr>`).join('')+`<tr class="grp"><td>Table total (before offers)</td><td class="num">${c.reduce((s,x)=>s+x.n,0)}</td><td class="num price">${gbp(grand)}</td></tr></tbody>`;
 }
 function fillBooking(){for(const k of ['name','date','time','notes']){const el=$('#b-'+k);if(document.activeElement!==el)el.value=booking[k]||''}}
@@ -507,7 +541,7 @@ function render(){renderMenu();renderSlip();if(!$('#tableView').hidden)renderTab
 
 // ---------- EXPORT ----------
 function asText(){const L=['The Railway Inn – Christmas family order',booking.name&&'Booking: '+booking.name,(booking.date||booking.time)&&'When: '+[booking.date,booking.time].filter(Boolean).join(' '),booking.notes&&'Notes: '+booking.notes,''].filter(x=>x!==false&&x!=null&&x!==undefined);
- for(const [,d] of sorted()){L.push(d.name.toUpperCase()+(d.allergies?'  (ALLERGIES/DIET: '+d.allergies+')':''));for(const l of d.items||[]){const it=ITEMS[l.id];if(!it)continue;const o=lineOpts(l);L.push(`  ${l.qty||1}× ${it.n}${o?' – '+o:''}  ${gbp(linePrice(l))}`)}L.push('')}
+ for(const [,d] of sorted()){L.push(d.name.toUpperCase()+(d.child?' (CHILD)':'')+(d.allergies?'  (ALLERGIES/DIET: '+d.allergies+')':''));for(const l of d.items||[]){const it=ITEMS[l.id];if(!it)continue;const o=lineOpts(l);L.push(`  ${l.qty||1}× ${it.n}${o?' – '+o:''}  ${isSet(it)?'(set menu)':gbp(linePrice(l))}`)}const fy=fayreOf(d);if(fy)L.push(`  ${fy.label}  ${gbp(fy.price)}`);L.push('')}
  L.push('Estimated total: '+gbp(costs().reduce((s,x)=>s+x.tot,0)));return L.join('\n')}
 $('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(asText());toast('Order copied – paste it into a message')}catch(e){openModal(`<h3 id="mTitle">Copy the order</h3><p class="desc">Select all of this and copy it.</p><textarea class="txt" style="min-height:300px" readonly>${esc(asText())}</textarea><div class="mfoot"><button class="primary" data-close>Close</button></div>`)}});
 
@@ -531,7 +565,7 @@ async function buildXlsx(){
  for(const x of rowsByPerson()){
   if(x.person!==last&&last){r++}
   const row=s1.getRow(r);row.values=[x.person!==last?x.person:'',x.person!==last?x.allergies:'',x.course,x.dish,x.qty,x.choices,x.note,x.price];
-  row.getCell(1).font={bold:true};row.getCell(8).numFmt='£#,##0.00';row.getCell(5).alignment={horizontal:'center',vertical:'top'};
+  row.getCell(1).font={bold:true};row.getCell(8).numFmt='£#,##0.00';if(x.price==='')row.getCell(8).value='Set menu';if(x.setrow){row.getCell(5).value='';row.getCell(4).font={italic:true}}row.getCell(5).alignment={horizontal:'center',vertical:'top'};
   if(x.person!==last&&x.allergies){row.getCell(2).fill={type:'pattern',pattern:'solid',fgColor:{argb:PINK}};row.getCell(2).font={bold:true,color:{argb:RED}}}
   row.eachCell({includeEmpty:true},c=>{border(c);if(!c.alignment)c.alignment={wrapText:true,vertical:'top'};else c.alignment={...c.alignment,wrapText:true}});
   last=x.person;r++;
@@ -539,21 +573,37 @@ async function buildXlsx(){
  setup(s1,[16,24,18,30,6,40,30,10],4);
 
  // Sheet 2: kitchen tally
- const s2=wb.addWorksheet('Kitchen tally');title(s2,'Kitchen tally – total of each dish',5);
- head(s2,4,['Course','Dish','Total','How many','Prepared as']);
+ const s2=wb.addWorksheet('Kitchen tally');title(s2,'Kitchen tally – total of each dish',6);
+ head(s2,4,['Course','Dish','Total','Of which children','How many','Prepared as']);
  r=5;let lc='';
  for(const e of tally()){
   const cn=courseOf(e.it).n;
-  if(cn!==lc){const g=s2.getRow(r);g.getCell(1).value=cn;g.getCell(1).font={bold:true,size:12};for(let i=1;i<=5;i++)g.getCell(i).fill={type:'pattern',pattern:'solid',fgColor:{argb:GREY}};r++;lc=cn}
+  if(cn!==lc){const g=s2.getRow(r);g.getCell(1).value=cn;g.getCell(1).font={bold:true,size:12};for(let i=1;i<=6;i++)g.getCell(i).fill={type:'pattern',pattern:'solid',fgColor:{argb:GREY}};r++;lc=cn}
   let first=true;
-  for(const [k,n] of e.v){const row=s2.getRow(r);row.values=['',first?e.it.n:'',first?e.qty:'',n,k];
+  for(const [k,n] of e.v){const row=s2.getRow(r);row.values=['',first?e.it.n:'',first?e.qty:'',first&&e.kids?e.kids:'',n,k];
    if(first){row.getCell(2).font={bold:true};row.getCell(3).font={bold:true,size:12}}
-   row.getCell(3).alignment={horizontal:'center',vertical:'top'};row.getCell(4).alignment={horizontal:'center',vertical:'top'};row.getCell(5).alignment={wrapText:true,vertical:'top'};
+   for(const i of [3,4,5])row.getCell(i).alignment={horizontal:'center',vertical:'top'};row.getCell(6).alignment={wrapText:true,vertical:'top'};
    row.eachCell({includeEmpty:true},border);first=false;r++}
  }
  r++;const al=sorted().filter(([,d])=>d.allergies);
- if(al.length){s2.getCell(r,1).value='ALLERGIES / DIETARY NEEDS';s2.getCell(r,1).font={bold:true,color:{argb:RED}};r++;for(const [,d] of al){s2.getCell(r,1).value=d.name;s2.getCell(r,1).font={bold:true};s2.mergeCells(r,2,r,5);s2.getCell(r,2).value=d.allergies;s2.getCell(r,2).font={color:{argb:RED},bold:true};r++}}
- setup(s2,[22,34,8,10,60],4);
+ if(al.length){s2.getCell(r,1).value='ALLERGIES / DIETARY NEEDS';s2.getCell(r,1).font={bold:true,color:{argb:RED}};r++;for(const [,d] of al){s2.getCell(r,1).value=d.name;s2.getCell(r,1).font={bold:true};s2.mergeCells(r,2,r,6);s2.getCell(r,2).value=d.allergies;s2.getCell(r,2).font={color:{argb:RED},bold:true};r++}}
+ setup(s2,[22,34,8,10,10,60],4);
+
+ // Sheet: Christmas Fayre booking form (mirrors the pub's pre-order form)
+ const fd=sorted().filter(([,d])=>fayreOf(d));
+ if(fd.length){
+  const s4=wb.addWorksheet('Fayre booking form');title(s4,'Christmas Fayre booking form',3);
+  const ad=fd.filter(([,d])=>!d.child).length,ch=fd.length-ad;
+  const info=[['Contact name',booking.name||''],['Number in your party',fd.length],['Adults',ad],['Children',ch],['Address',''],['Postcode',''],['Contact number',''],['Email','']];
+  let rr=4;for(const [k,v] of info){s4.getCell(rr,1).value=k;s4.getCell(rr,1).font={bold:true};s4.mergeCells(rr,2,rr,3);s4.getCell(rr,2).value=v;s4.getCell(rr,2).border={bottom:{style:'thin',color:{argb:'FF999999'}}};rr++}
+  s4.getCell(rr,1).value='Address, postcode, phone and email are left blank to fill in by hand.';s4.getCell(rr,1).font={italic:true,size:10,color:{argb:'FF5F5A55'}};rr+=2;
+  for(const [cid,cn] of [['ar','On arrival'],['fs','Starters'],['fm','Mains'],['fd','Desserts']]){
+   head(s4,rr,[cn,'Adult','Child']);rr++;
+   for(const it of MENUS.fayre.items.filter(i=>i.course===cid)){let a=0,c=0;for(const [,d] of fd)for(const l of d.items||[])if(l.id===it.id)d.child?c++:a++;
+    const row=s4.getRow(rr);row.values=[it.n,a,c];row.getCell(2).alignment=row.getCell(3).alignment={horizontal:'center'};if(a+c)row.getCell(1).font={bold:true};row.eachCell({includeEmpty:true},border);rr++}
+   rr++}
+  setup(s4,[40,10,10],4);s4.views=[];
+ }
 
  // Sheet 3: cost summary
  const s3=wb.addWorksheet('Cost summary');title(s3,'Cost summary',3);
@@ -561,7 +611,7 @@ async function buildXlsx(){
  const c=costs();c.forEach((x,i)=>{const row=s3.getRow(5+i);row.values=[x.name,x.n,x.tot];row.getCell(3).numFmt='£#,##0.00';row.getCell(2).alignment={horizontal:'center'};row.eachCell(border)});
  const tr=s3.getRow(5+c.length);tr.values=['Table total (before offers)',{formula:`SUM(B5:B${4+c.length||5})`,result:c.reduce((s,x)=>s+x.n,0)},{formula:`SUM(C5:C${4+c.length||5})`,result:c.reduce((s,x)=>s+x.tot,0)}];
  tr.font={bold:true};tr.getCell(3).numFmt='£#,##0.00';tr.getCell(2).alignment={horizontal:'center'};for(let i=1;i<=3;i++)tr.getCell(i).fill={type:'pattern',pattern:'solid',fgColor:{argb:GREY}};
- s3.getCell(7+c.length,1).value='Prices from the 2026 menus. Offers (2 sandwiches for £14, 2 weekday meals for £17.50) are applied by the pub. Service not included.';
+ s3.getCell(7+c.length,1).value='Prices from the 2026 menus. The Christmas Fayre is priced per person (children half price). Offers (2 sandwiches for £14, 2 weekday meals for £17.50) are applied by the pub. Service not included.';
  s3.getCell(7+c.length,1).font={italic:true,size:10,color:{argb:'FF5F5A55'}};
  setup(s3,[34,10,14],4);
  return wb.xlsx.writeBuffer();
@@ -583,8 +633,8 @@ $('#xlsx').addEventListener('click',async()=>{
 function setView(v){const t=v==='table';$('#menuView').hidden=t;$('#tableView').hidden=!t;$('#tab-menu').setAttribute('aria-selected',!t);$('#tab-table').setAttribute('aria-selected',t);if(t)renderTable();if(location.hash!=='#'+(t?'table':'menu'))history.replaceState(null,'','#'+(t?'table':'menu'))}
 $('#tab-menu').onclick=()=>setView('menu');$('#tab-table').onclick=()=>setView('table');
 window.addEventListener('hashchange',()=>setView(location.hash==='#table'?'table':'menu'));
-const setMenu=(m)=>{menu=m;try{localStorage.setItem('ri-menu',m)}catch(e){}renderMenu();window.scrollTo({top:0})};
-$('#m-sun').onclick=()=>setMenu('sun');$('#m-main').onclick=()=>setMenu('main');
+const setMenu=(m)=>{menu=m;try{localStorage.setItem('ri-menu2',m)}catch(e){}renderMenu();window.scrollTo({top:0})};
+$('#m-fayre').onclick=()=>setMenu('fayre');$('#m-sun').onclick=()=>setMenu('sun');$('#m-main').onclick=()=>setMenu('main');
 $('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;const f=b.dataset.f;filt.has(f)?filt.delete(f):filt.add(f);b.setAttribute('aria-pressed',filt.has(f));renderMenu()});
 $('#rail').addEventListener('click',e=>{const a=e.target.closest('[data-jump]');if(!a)return;e.preventDefault();document.getElementById(a.dataset.jump)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
 $('#courses').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;if(!diners[cur]){personForm();return}itemForm(b.dataset.add)});

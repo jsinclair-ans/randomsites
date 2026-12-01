@@ -4,7 +4,7 @@ Small personal sites, served with GitHub Pages.
 
 | Site | Path | What it does |
 |---|---|---|
-| Christmas family order – The Railway Inn | [`railway-order/`](railway-order/) | Family members pick and customise dishes from the pub's Sunday Lunch and Main menus; exports a three-tab `.xlsx` (order by person, kitchen tally, cost summary) to hand to the restaurant. |
+| Christmas family order – The Railway Inn | [`railway-order/`](railway-order/) | Family members pick and customise dishes from the pub's Christmas Fayre (set menu, priced per person), Sunday Lunch and Main menus; exports a three-tab `.xlsx` (order by person, kitchen tally, Fayre booking form, cost summary) to hand to the restaurant. |
 
 ## Railway order – how it works
 
